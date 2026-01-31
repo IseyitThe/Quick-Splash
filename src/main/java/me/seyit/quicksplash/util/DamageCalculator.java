@@ -68,7 +68,9 @@ public class DamageCalculator {
     private static float applyProtection(LivingEntity target, float damage) {
         int protectionLevel = 0;
         
-        for (ItemStack armorStack : target.getArmorItems()) {
+        for (net.minecraft.entity.EquipmentSlot slot : net.minecraft.entity.EquipmentSlot.values()) {
+            if (!slot.isArmorSlot()) continue;
+            ItemStack armorStack = target.getEquippedStack(slot);
             if (armorStack.isEmpty()) continue;
             
             protectionLevel += getEnchantmentLevel(armorStack, Enchantments.PROTECTION);

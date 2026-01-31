@@ -41,7 +41,7 @@ public class PotionThrower {
         
         slots.clear();
         index = 0;
-        originalSlot = mc.player.getInventory().selectedSlot;
+        originalSlot = mc.player.getInventory().getSelectedSlot();
         
         for (int i = 0; i < 9; i++) {
             if (PotionUtils.isInstantDamage2(mc.player.getInventory().getStack(i))) {
@@ -77,7 +77,7 @@ public class PotionThrower {
         if (!firstThrow && currentTime - lastThrow < Config.getInstance().getThrowDelay()) return;
         
         if (index < slots.size()) {
-            mc.player.getInventory().selectedSlot = slots.get(index);
+            mc.player.getInventory().setSelectedSlot(slots.get(index));
             if (mc.interactionManager != null) {
                 mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
             }
@@ -125,7 +125,7 @@ public class PotionThrower {
     
     private void switchToNextPotion() {
         if (index < slots.size() && mc.player != null) {
-            mc.player.getInventory().selectedSlot = slots.get(index);
+            mc.player.getInventory().setSelectedSlot(slots.get(index));
         }
     }
     
@@ -137,7 +137,7 @@ public class PotionThrower {
     
     private void stop() {
         if (originalSlot != -1 && mc.player != null) {
-            mc.player.getInventory().selectedSlot = originalSlot;
+            mc.player.getInventory().setSelectedSlot(originalSlot);
         }
         active = false;
         slots.clear();

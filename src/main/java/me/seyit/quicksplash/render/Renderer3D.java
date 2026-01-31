@@ -1,15 +1,13 @@
 package me.seyit.quicksplash.render;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.render.*;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -19,134 +17,103 @@ public class Renderer3D {
     
     private static final MinecraftClient mc = MinecraftClient.getInstance();
     public static boolean RENDERING = false;
-    public static List<VertexCollection> QUADS = new ArrayList<>();
-    public static List<VertexCollection> DEBUG_LINES = new ArrayList<>();
+    public static List<BoxRender> BOXES = new ArrayList<>();
+    public static List<BoxRender> OUTLINES = new ArrayList<>();
+    public static List<LineRender> LINES = new ArrayList<>();
     
     public static void renderBox(MatrixStack matrices, Box box, Color color) {
         if (!RENDERING) return;
-        
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
-        box = cameraTransform(box);
-        
-        QUADS.add(new VertexCollection(new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ, color.getRGB())));
-        
-        QUADS.add(new VertexCollection(new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ, color.getRGB())));
-        
-        QUADS.add(new VertexCollection(new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ, color.getRGB())));
-        
-        QUADS.add(new VertexCollection(new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ, color.getRGB())));
-        
-        QUADS.add(new VertexCollection(new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ, color.getRGB())));
-        
-        QUADS.add(new VertexCollection(new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ, color.getRGB())));
+        BOXES.add(new BoxRender(box, color));
     }
     
     public static void renderBoxOutline(MatrixStack matrices, Box box, Color color) {
         if (!RENDERING) return;
-        
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
-        box = cameraTransform(box);
-        
-        DEBUG_LINES.add(new VertexCollection(new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ, color.getRGB())));
-        
-        DEBUG_LINES.add(new VertexCollection(new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ, color.getRGB())));
-        
-        DEBUG_LINES.add(new VertexCollection(new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ, color.getRGB())));
-        
-        DEBUG_LINES.add(new VertexCollection(new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ, color.getRGB())));
-        
-        DEBUG_LINES.add(new VertexCollection(new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.minZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.minZ, color.getRGB())));
-        
-        DEBUG_LINES.add(new VertexCollection(new Vertex(matrix, (float) box.maxX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.maxX, (float) box.maxY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.minY, (float) box.maxZ, color.getRGB()),
-                new Vertex(matrix, (float) box.minX, (float) box.maxY, (float) box.maxZ, color.getRGB())));
+        OUTLINES.add(new BoxRender(box, color));
+    }
+    
+    public static void addLine(Vec3d from, Vec3d to, Color color) {
+        if (!RENDERING) return;
+        LINES.add(new LineRender(from, to, color));
     }
     
     public static void prepare() {
-        QUADS = new ArrayList<>();
-        DEBUG_LINES = new ArrayList<>();
+        BOXES = new ArrayList<>();
+        OUTLINES = new ArrayList<>();
+        LINES = new ArrayList<>();
         RENDERING = true;
     }
     
-    public static void draw() {
-        RenderSystem.enableBlend();
-        RenderSystem.blendFuncSeparate(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SrcFactor.ONE, GlStateManager.DstFactor.ZERO);
-        RenderSystem.disableDepthTest();
+    public static void draw(MatrixStack matrices, VertexConsumerProvider.Immediate immediate) {
+        Vec3d camera = mc.gameRenderer.getCamera().getPos();
+        Matrix4f posMatrix = matrices.peek().getPositionMatrix();
         
-        if (!QUADS.isEmpty()) {
-            BufferBuilder buffer = RenderSystem.renderThreadTesselator().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-            for (VertexCollection collection : QUADS) collection.vertex(buffer);
+        VertexConsumer lineConsumer = immediate.getBuffer(RenderLayer.getLines());
+        
+        for (LineRender line : LINES) {
+            Vec3d from = line.from().subtract(camera);
+            Vec3d to = line.to().subtract(camera);
+            float r = line.color().getRed() / 255f;
+            float g = line.color().getGreen() / 255f;
+            float b = line.color().getBlue() / 255f;
+            float a = line.color().getAlpha() / 255f;
             
-            RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-            RenderSystem.disableCull();
+            Vec3d dir = to.subtract(from).normalize();
             
-            BufferRenderer.drawWithGlobalProgram(buffer.end());
-            
-            RenderSystem.enableCull();
+            lineConsumer.vertex(posMatrix, (float) from.x, (float) from.y, (float) from.z)
+                    .color(r, g, b, a)
+                    .normal((float) dir.x, (float) dir.y, (float) dir.z);
+            lineConsumer.vertex(posMatrix, (float) to.x, (float) to.y, (float) to.z)
+                    .color(r, g, b, a)
+                    .normal((float) dir.x, (float) dir.y, (float) dir.z);
         }
         
-        if (!DEBUG_LINES.isEmpty()) {
-            BufferBuilder buffer = RenderSystem.renderThreadTesselator().begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
-            for (VertexCollection collection : DEBUG_LINES) collection.vertex(buffer);
+        for (BoxRender boxRender : OUTLINES) {
+            Box box = boxRender.box().offset(-camera.x, -camera.y, -camera.z);
+            float r = boxRender.color().getRed() / 255f;
+            float g = boxRender.color().getGreen() / 255f;
+            float b = boxRender.color().getBlue() / 255f;
+            float a = boxRender.color().getAlpha() / 255f;
             
-            RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-            GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
-            GL11.glEnable(GL11.GL_LINE_SMOOTH);
-            
-            BufferRenderer.drawWithGlobalProgram(buffer.end());
-            
-            GL11.glDisable(GL11.GL_LINE_SMOOTH);
+            drawBoxOutline(lineConsumer, posMatrix, box, r, g, b, a);
         }
         
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+        immediate.draw(RenderLayer.getLines());
         RENDERING = false;
     }
     
-    private static Box cameraTransform(Box box) {
-        Vec3d camera = mc.gameRenderer.getCamera().getPos();
-        return new Box(box.minX - camera.getX(), box.minY - camera.getY(), box.minZ - camera.getZ(), box.maxX - camera.getX(), box.maxY - camera.getY(), box.maxZ - camera.getZ());
+    private static void drawBoxOutline(VertexConsumer consumer, Matrix4f posMatrix, Box box, float r, float g, float b, float a) {
+        float minX = (float) box.minX, minY = (float) box.minY, minZ = (float) box.minZ;
+        float maxX = (float) box.maxX, maxY = (float) box.maxY, maxZ = (float) box.maxZ;
+        
+        drawLine(consumer, posMatrix, minX, minY, minZ, maxX, minY, minZ, r, g, b, a);
+        drawLine(consumer, posMatrix, maxX, minY, minZ, maxX, minY, maxZ, r, g, b, a);
+        drawLine(consumer, posMatrix, maxX, minY, maxZ, minX, minY, maxZ, r, g, b, a);
+        drawLine(consumer, posMatrix, minX, minY, maxZ, minX, minY, minZ, r, g, b, a);
+        
+        drawLine(consumer, posMatrix, minX, maxY, minZ, maxX, maxY, minZ, r, g, b, a);
+        drawLine(consumer, posMatrix, maxX, maxY, minZ, maxX, maxY, maxZ, r, g, b, a);
+        drawLine(consumer, posMatrix, maxX, maxY, maxZ, minX, maxY, maxZ, r, g, b, a);
+        drawLine(consumer, posMatrix, minX, maxY, maxZ, minX, maxY, minZ, r, g, b, a);
+        
+        drawLine(consumer, posMatrix, minX, minY, minZ, minX, maxY, minZ, r, g, b, a);
+        drawLine(consumer, posMatrix, maxX, minY, minZ, maxX, maxY, minZ, r, g, b, a);
+        drawLine(consumer, posMatrix, maxX, minY, maxZ, maxX, maxY, maxZ, r, g, b, a);
+        drawLine(consumer, posMatrix, minX, minY, maxZ, minX, maxY, maxZ, r, g, b, a);
     }
     
-    public record VertexCollection(Vertex... vertices) {
-        public void vertex(BufferBuilder buffer) {
-            for (Vertex vertex : vertices) buffer.vertex(vertex.matrix, vertex.x, vertex.y, vertex.z).color(vertex.color);
-        }
+    private static void drawLine(VertexConsumer consumer, Matrix4f posMatrix, 
+            float x1, float y1, float z1, float x2, float y2, float z2, float r, float g, float b, float a) {
+        float dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+        float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len == 0) len = 1;
+        float nx = dx / len, ny = dy / len, nz = dz / len;
+        
+        consumer.vertex(posMatrix, x1, y1, z1).color(r, g, b, a).normal(nx, ny, nz);
+        consumer.vertex(posMatrix, x2, y2, z2).color(r, g, b, a).normal(nx, ny, nz);
     }
     
-    public record Vertex(Matrix4f matrix, float x, float y, float z, int color) { }
+    public record BoxRender(Box box, Color color) {}
+    public record LineRender(Vec3d from, Vec3d to, Color color) {}
+    public record VertexCollection(Vertex... vertices) {}
+    public record Vertex(Matrix4f matrix, float x, float y, float z, int color) {}
 }

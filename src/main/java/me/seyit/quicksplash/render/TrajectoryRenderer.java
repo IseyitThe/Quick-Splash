@@ -52,16 +52,16 @@ public class TrajectoryRenderer {
         mc.options.getBobView().setValue(false);
         
         Renderer3D.prepare();
-        project(context.matrixStack(), mainHand, mc.player.getYaw(), context.tickCounter().getTickDelta(true));
-        Renderer3D.draw();
+        project(context.matrixStack(), mainHand, mc.player.getYaw(), context.tickCounter().getTickProgress(true));
+        Renderer3D.draw(context.matrixStack(), mc.getBufferBuilders().getEntityVertexConsumers());
         
         mc.options.getBobView().setValue(prevBobView);
     }
     
     private static void project(MatrixStack matrices, ItemStack stack, float yaw, float tickDelta) {
-        double x = MathHelper.lerp(tickDelta, mc.player.prevX, mc.player.getX());
-        double y = MathHelper.lerp(tickDelta, mc.player.prevY, mc.player.getY());
-        double z = MathHelper.lerp(tickDelta, mc.player.prevZ, mc.player.getZ());
+        double x = MathHelper.lerp(tickDelta, mc.player.lastX, mc.player.getX());
+        double y = MathHelper.lerp(tickDelta, mc.player.lastY, mc.player.getY());
+        double z = MathHelper.lerp(tickDelta, mc.player.lastZ, mc.player.getZ());
         
         y = y + mc.player.getEyeHeight(mc.player.getPose()) - 0.1000000014901161;
         
@@ -125,9 +125,7 @@ public class TrajectoryRenderer {
                 }
             }
             
-            Renderer3D.DEBUG_LINES.add(new Renderer3D.VertexCollection(
-                    new Renderer3D.Vertex(matrix4f, (float) (lastPosition.getX() - mc.gameRenderer.getCamera().getPos().getX()), (float) (lastPosition.getY() - mc.gameRenderer.getCamera().getPos().getY()), (float) (lastPosition.getZ() - mc.gameRenderer.getCamera().getPos().getZ()), LINE_COLOR.getRGB()),
-                    new Renderer3D.Vertex(matrix4f, (float) (position.getX() - mc.gameRenderer.getCamera().getPos().getX()), (float) (position.getY() - mc.gameRenderer.getCamera().getPos().getY()), (float) (position.getZ() - mc.gameRenderer.getCamera().getPos().getZ()), LINE_COLOR.getRGB())));
+            Renderer3D.addLine(lastPosition, position, LINE_COLOR);
         }
         
         if(result != null && result.getType() == HitResult.Type.BLOCK) {
