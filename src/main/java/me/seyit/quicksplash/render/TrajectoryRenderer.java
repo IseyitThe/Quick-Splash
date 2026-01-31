@@ -31,9 +31,7 @@ public class TrajectoryRenderer {
     
     private static final MinecraftClient mc = MinecraftClient.getInstance();
     private static final Color LINE_COLOR = new Color(255, 255, 255, 200);
-    private static final Color HIT_FILL_COLOR = new Color(255, 50, 50, 100);
     private static final Color HIT_OUTLINE_COLOR = new Color(255, 50, 50, 200);
-    private static final Color KILL_FILL_COLOR = new Color(50, 255, 50, 100);
     private static final Color KILL_OUTLINE_COLOR = new Color(50, 255, 50, 200);
     
     public static void register() {
@@ -133,26 +131,20 @@ public class TrajectoryRenderer {
         
         if(result != null && result.getType() == HitResult.Type.BLOCK) {
             Box box = new Box(result.getPos().getX() - 0.15, result.getPos().getY() - 0.15, result.getPos().getZ() - 0.15, result.getPos().getX() + 0.15, result.getPos().getY() + 0.15, result.getPos().getZ() + 0.15);
-            Renderer3D.renderBox(matrices, box, HIT_FILL_COLOR);
             Renderer3D.renderBoxOutline(matrices, box, HIT_OUTLINE_COLOR);
         }
         
         if(entity != null) {
-            boolean willKill = false;
-            Color fillColor = HIT_FILL_COLOR;
             Color outlineColor = HIT_OUTLINE_COLOR;
             
             if (entity instanceof LivingEntity living) {
-                willKill = DamageCalculator.willKill(living);
-                if (willKill) {
-                    fillColor = KILL_FILL_COLOR;
+                if (DamageCalculator.willKill(living)) {
                     outlineColor = KILL_OUTLINE_COLOR;
                 }
                 
                 renderDamageInfo(matrices, living);
             }
             
-            Renderer3D.renderBox(matrices, entity.getBoundingBox(), fillColor);
             Renderer3D.renderBoxOutline(matrices, entity.getBoundingBox(), outlineColor);
         }
     }
