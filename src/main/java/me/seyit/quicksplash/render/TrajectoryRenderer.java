@@ -3,14 +3,15 @@ package me.seyit.quicksplash.render;
 import me.seyit.quicksplash.config.Config;
 import me.seyit.quicksplash.util.DamageCalculator;
 import me.seyit.quicksplash.util.PotionUtils;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.ExperienceOrbEntity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.projectile.ArrowEntity;
 import net.minecraft.item.ItemStack;
@@ -23,6 +24,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 
 import java.awt.*;
 import java.lang.reflect.Method;
@@ -41,10 +43,9 @@ public class TrajectoryRenderer {
     private static boolean methodsInitialized = false;
     
     public static void register() {
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(TrajectoryRenderer::onRender);
     }
     
-    private static void onRender(WorldRenderContext context) {
+    public static void onWorldRender() {
         if (mc.player == null || mc.world == null) return;
         if (!Config.getInstance().isTrajectory()) return;
         if (mc.options.hudHidden || !mc.options.getPerspective().isFirstPerson()) return;
@@ -56,9 +57,15 @@ public class TrajectoryRenderer {
         boolean prevBobView = mc.options.getBobView().getValue();
         mc.options.getBobView().setValue(false);
         
+        float tickDelta = mc.getRenderTickCounter().getTickProgress(true);
+        
+        MatrixStack matrices = new MatrixStack();
+        Camera camera = mc.gameRenderer.getCamera();
+        matrices.multiply(camera.getRotation().conjugate(new Quaternionf()));
+        
         Renderer3D.prepare();
-        project(context.matrixStack(), mainHand, mc.player.getYaw(), context.tickCounter().getTickProgress(true));
-        Renderer3D.draw(context.matrixStack(), mc.getBufferBuilders().getEntityVertexConsumers());
+        project(matrices, mainHand, mc.player.getYaw(), tickDelta);
+        Renderer3D.draw(matrices, mc.getBufferBuilders().getEntityVertexConsumers());
         
         mc.options.getBobView().setValue(prevBobView);
     }
@@ -176,7 +183,7 @@ public class TrajectoryRenderer {
             color = 0xFFFF5555;
         }
         
-        Vec3d pos = target.getPos().add(0, target.getHeight() + 0.5, 0);
+        Vec3d pos = target.getEntityPos().add(0, target.getHeight() + 0.5, 0);
         renderText(matrices, damageText, pos.x, pos.y, pos.z, color);
     }
     
@@ -187,7 +194,7 @@ public class TrajectoryRenderer {
         
         matrices.push();
         matrices.translate(x - camera.x, y - camera.y, z - camera.z);
-        matrices.multiply(mc.getEntityRenderDispatcher().getRotation());
+        matrices.multiply(mc.gameRenderer.getCamera().getRotation());
         matrices.scale(scale, -scale, scale);
         
         TextRenderer textRenderer = mc.textRenderer;
@@ -244,8 +251,8 @@ public class TrajectoryRenderer {
         for(Entity entity : mc.world.getEntities()) {
             if(entity == mc.player) continue;
             if(entity instanceof ArrowEntity) continue;
-            if(entity instanceof net.minecraft.entity.ItemEntity) continue;
-            if(entity instanceof net.minecraft.entity.ExperienceOrbEntity) continue;
+            if(entity instanceof ItemEntity) continue;
+            if(entity instanceof ExperienceOrbEntity) continue;
             if(!(entity instanceof LivingEntity)) continue;
             if (entity.getBoundingBox().intersects(box)) return entity;
         }
