@@ -25,7 +25,7 @@
   "depends": {
     "fabricloader": "*",
     "fabric-api": "*",
-    "minecraft": ">=1.20 <=1.20.6",
+    "minecraft": ">=1.20 <=1.20.4",
     "cloth-config": "*"
   },
   "suggests": {
