@@ -1,5 +1,6 @@
 package me.seyit.quicksplash.render;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import me.seyit.quicksplash.config.Config;
 import me.seyit.quicksplash.util.DamageCalculator;
 import me.seyit.quicksplash.util.PotionUtils;
@@ -8,6 +9,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
@@ -22,7 +24,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
-import org.joml.Matrix4f;
 
 import java.awt.*;
 
@@ -32,9 +33,10 @@ public class TrajectoryRenderer {
     private static final Color LINE_COLOR = new Color(255, 255, 255, 200);
     private static final Color HIT_OUTLINE_COLOR = new Color(255, 50, 50, 200);
     private static final Color KILL_OUTLINE_COLOR = new Color(50, 255, 50, 200);
+    private static LivingEntity hitLivingEntity = null;
     
     public static void register() {
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(TrajectoryRenderer::onRender);
+        WorldRenderEvents.LAST.register(TrajectoryRenderer::onRender);
     }
     
     private static void onRender(WorldRenderContext context) {
@@ -43,48 +45,52 @@ public class TrajectoryRenderer {
         if (mc.options.hudHidden || !mc.options.getPerspective().isFirstPerson()) return;
         
         ItemStack mainHand = mc.player.getMainHandStack();
-        if (!PotionUtils.isInstantDamage2(mainHand)) return;
         if (!(mainHand.getItem() instanceof SplashPotionItem) && !(mainHand.getItem() instanceof LingeringPotionItem)) return;
         
-        boolean prevBobView = mc.options.getBobView().getValue();
-        mc.options.getBobView().setValue(false);
+        hitLivingEntity = null;
         
-        Renderer3D.prepare();
-        project(context.matrixStack(), mainHand, mc.player.getYaw(), context.tickCounter().getTickDelta(true));
-        Renderer3D.draw();
+        MatrixStack matrices = context.matrixStack();
+        Camera camera = context.camera();
+        Vec3d cameraPos = camera.getPos();
+        float tickDelta = context.tickDelta();
         
-        mc.options.getBobView().setValue(prevBobView);
+        float yaw = MathHelper.lerp(tickDelta, mc.player.prevYaw, mc.player.getYaw());
+        float pitch = MathHelper.lerp(tickDelta, mc.player.prevPitch, mc.player.getPitch());
+        
+        Renderer3D.begin(matrices, cameraPos);
+        project(yaw, pitch, tickDelta);
+        Renderer3D.end();
+        
+        if (hitLivingEntity != null) {
+            renderDamageInfo(matrices, hitLivingEntity, tickDelta);
+        }
     }
     
-    private static void project(MatrixStack matrices, ItemStack stack, float yaw, float tickDelta) {
+    private static void project(float yaw, float pitch, float tickDelta) {
         double x = MathHelper.lerp(tickDelta, mc.player.prevX, mc.player.getX());
         double y = MathHelper.lerp(tickDelta, mc.player.prevY, mc.player.getY());
         double z = MathHelper.lerp(tickDelta, mc.player.prevZ, mc.player.getZ());
         
-        y = y + mc.player.getEyeHeight(mc.player.getPose()) - 0.1000000014901161;
+        y = y + mc.player.getEyeHeight(mc.player.getPose()) - 0.1;
         
-        x = x - MathHelper.cos(yaw / 180.0f * 3.1415927f) * 0.16f;
-        z = z - MathHelper.sin(yaw / 180.0f * 3.1415927f) * 0.16f;
+        float yawRad = yaw * 0.017453292f;
+        x = x - MathHelper.cos(yawRad) * 0.16f;
+        z = z - MathHelper.sin(yawRad) * 0.16f;
         
-        float maxDistance = 0.4f;
+        float pitchRad = pitch * 0.017453292f;
+        float pitchOffsetRad = (pitch - 20) * 0.017453292f;
         
-        double motionX = -MathHelper.sin(yaw / 180.0f * 3.1415927f) * MathHelper.cos(mc.player.getPitch() / 180.0f * 3.1415927f) * maxDistance;
-        double motionY = -MathHelper.sin((mc.player.getPitch() - 20) / 180.0f * 3.141593f) * maxDistance;
-        double motionZ = MathHelper.cos(yaw / 180.0f * 3.1415927f) * MathHelper.cos(mc.player.getPitch() / 180.0f * 3.1415927f) * maxDistance;
+        double motionX = -MathHelper.sin(yawRad) * MathHelper.cos(pitchRad);
+        double motionY = -MathHelper.sin(pitchOffsetRad);
+        double motionZ = MathHelper.cos(yawRad) * MathHelper.cos(pitchRad);
         
-        float distance = MathHelper.sqrt((float) (motionX * motionX + motionY * motionY + motionZ * motionZ));
-        motionX /= distance;
-        motionY /= distance;
-        motionZ /= distance;
-        
-        float pow = 1.0f * 0.5f;
-        motionX *= pow;
-        motionY *= pow;
-        motionZ *= pow;
+        double length = Math.sqrt(motionX * motionX + motionY * motionY + motionZ * motionZ);
+        motionX = motionX / length * 0.5;
+        motionY = motionY / length * 0.5;
+        motionZ = motionZ / length * 0.5;
         
         if (!mc.player.isOnGround()) motionY += mc.player.getVelocity().getY();
         
-        Matrix4f matrix4f = matrices.peek().getPositionMatrix();
         Vec3d lastPosition;
         boolean landed = false;
         HitResult result = null;
@@ -123,14 +129,12 @@ public class TrajectoryRenderer {
                 }
             }
             
-            Renderer3D.DEBUG_LINES.add(new Renderer3D.VertexCollection(
-                    new Renderer3D.Vertex(matrix4f, (float) (lastPosition.getX() - mc.gameRenderer.getCamera().getPos().getX()), (float) (lastPosition.getY() - mc.gameRenderer.getCamera().getPos().getY()), (float) (lastPosition.getZ() - mc.gameRenderer.getCamera().getPos().getZ()), LINE_COLOR.getRGB()),
-                    new Renderer3D.Vertex(matrix4f, (float) (position.getX() - mc.gameRenderer.getCamera().getPos().getX()), (float) (position.getY() - mc.gameRenderer.getCamera().getPos().getY()), (float) (position.getZ() - mc.gameRenderer.getCamera().getPos().getZ()), LINE_COLOR.getRGB())));
+            Renderer3D.drawLine(lastPosition, position, LINE_COLOR);
         }
         
         if(result != null && result.getType() == HitResult.Type.BLOCK) {
             Box box = new Box(result.getPos().getX() - 0.15, result.getPos().getY() - 0.15, result.getPos().getZ() - 0.15, result.getPos().getX() + 0.15, result.getPos().getY() + 0.15, result.getPos().getZ() + 0.15);
-            Renderer3D.renderBoxOutline(matrices, box, HIT_OUTLINE_COLOR);
+            Renderer3D.drawBoxOutline(box, HIT_OUTLINE_COLOR);
         }
         
         if(entity != null) {
@@ -141,14 +145,24 @@ public class TrajectoryRenderer {
                     outlineColor = KILL_OUTLINE_COLOR;
                 }
                 
-                renderDamageInfo(matrices, living);
+                hitLivingEntity = living;
             }
             
-            Renderer3D.renderBoxOutline(matrices, entity.getBoundingBox(), outlineColor);
+            Box entityBox = getInterpolatedBox(entity, tickDelta);
+            Renderer3D.drawBoxOutline(entityBox, outlineColor);
         }
     }
     
-    private static void renderDamageInfo(MatrixStack matrices, LivingEntity target) {
+    private static Box getInterpolatedBox(Entity entity, float tickDelta) {
+        double x = MathHelper.lerp(tickDelta, entity.prevX, entity.getX());
+        double y = MathHelper.lerp(tickDelta, entity.prevY, entity.getY());
+        double z = MathHelper.lerp(tickDelta, entity.prevZ, entity.getZ());
+        float width = entity.getWidth() / 2.0f;
+        float height = entity.getHeight();
+        return new Box(x - width, y, z - width, x + width, y + height, z + width);
+    }
+    
+    private static void renderDamageInfo(MatrixStack matrices, LivingEntity target, float tickDelta) {
         float damage = DamageCalculator.calculateHeartsDamage(target);
         float currentHearts = target.getHealth() / 2.0f;
         float remainingHearts = DamageCalculator.calculateHeartsRemaining(target);
@@ -165,8 +179,11 @@ public class TrajectoryRenderer {
             color = 0xFF5555;
         }
         
-        Vec3d pos = target.getPos().add(0, target.getHeight() + 0.5, 0);
-        renderText(matrices, damageText, pos.x, pos.y, pos.z, color);
+        double entityX = MathHelper.lerp(tickDelta, target.prevX, target.getX());
+        double entityY = MathHelper.lerp(tickDelta, target.prevY, target.getY());
+        double entityZ = MathHelper.lerp(tickDelta, target.prevZ, target.getZ());
+        
+        renderText(matrices, damageText, entityX, entityY + target.getHeight() + 0.5, entityZ, color);
     }
     
     private static void renderText(MatrixStack matrices, String text, double x, double y, double z, int color) {
@@ -177,15 +194,24 @@ public class TrajectoryRenderer {
         matrices.push();
         matrices.translate(x - camera.x, y - camera.y, z - camera.z);
         matrices.multiply(mc.getEntityRenderDispatcher().getRotation());
-        matrices.scale(scale, -scale, scale);
+        matrices.scale(-scale, -scale, scale);
         
         TextRenderer textRenderer = mc.textRenderer;
         float xOffset = -textRenderer.getWidth(text) / 2.0f;
         
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.disableCull();
+        
         VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
         
-        textRenderer.draw(text, xOffset, 0, color, true, matrices.peek().getPositionMatrix(), immediate, TextRenderer.TextLayerType.NORMAL, 0x40000000, 0xF000F0);
+        textRenderer.draw(text, xOffset, 0, color, false, matrices.peek().getPositionMatrix(), immediate, TextRenderer.TextLayerType.SEE_THROUGH, 0x40000000, 0xF000F0);
         immediate.draw();
+        
+        RenderSystem.enableDepthTest();
+        RenderSystem.enableCull();
+        RenderSystem.disableBlend();
         
         matrices.pop();
     }

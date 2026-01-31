@@ -1,13 +1,12 @@
 package me.seyit.quicksplash.util;
 
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.math.MathHelper;
 
 public class DamageCalculator {
@@ -56,7 +55,7 @@ public class DamageCalculator {
     
     private static float applyArmor(LivingEntity target, float damage) {
         float armor = (float) target.getArmor();
-        float toughness = (float) target.getAttributeValue(EntityAttributes.ARMOR_TOUGHNESS);
+        float toughness = (float) target.getAttributeValue(EntityAttributes.GENERIC_ARMOR_TOUGHNESS);
         
         float f = 2.0f + toughness / 4.0f;
         float g = MathHelper.clamp(armor - damage / f, armor * 0.2f, 20.0f);
@@ -71,8 +70,8 @@ public class DamageCalculator {
         for (ItemStack armorStack : target.getArmorItems()) {
             if (armorStack.isEmpty()) continue;
             
-            protectionLevel += getEnchantmentLevel(armorStack, Enchantments.PROTECTION);
-            protectionLevel += getEnchantmentLevel(armorStack, Enchantments.BLAST_PROTECTION);
+            protectionLevel += EnchantmentHelper.getLevel(Enchantments.PROTECTION, armorStack);
+            protectionLevel += EnchantmentHelper.getLevel(Enchantments.BLAST_PROTECTION, armorStack);
         }
         
         protectionLevel = Math.min(protectionLevel, 20);
@@ -83,17 +82,6 @@ public class DamageCalculator {
         }
         
         return damage;
-    }
-    
-    private static int getEnchantmentLevel(ItemStack stack, RegistryKey<Enchantment> enchantmentKey) {
-        if (stack.isEmpty()) return 0;
-        
-        for (RegistryEntry<Enchantment> entry : stack.getEnchantments().getEnchantments()) {
-            if (entry.matchesKey(enchantmentKey)) {
-                return stack.getEnchantments().getLevel(entry);
-            }
-        }
-        return 0;
     }
     
     public static String formatDamageInfo(LivingEntity target) {
