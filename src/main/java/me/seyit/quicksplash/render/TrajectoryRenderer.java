@@ -188,7 +188,7 @@ public class TrajectoryRenderer {
     }
     
     private static void renderText(MatrixStack matrices, String text, double x, double y, double z, int color) {
-        Vec3d camera = mc.gameRenderer.getCamera().getPos();
+        Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
         double distance = Math.sqrt(camera.squaredDistanceTo(x, y, z));
         float scale = (float) (0.025 * Math.max(distance * 0.15, 1));
         

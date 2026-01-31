@@ -1,7 +1,7 @@
 package me.seyit.quicksplash.render;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
@@ -44,10 +44,10 @@ public class Renderer3D {
     }
     
     public static void draw(MatrixStack matrices, VertexConsumerProvider.Immediate immediate) {
-        Vec3d camera = mc.gameRenderer.getCamera().getPos();
+        Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
         Matrix4f posMatrix = matrices.peek().getPositionMatrix();
         
-        VertexConsumer lineConsumer = immediate.getBuffer(RenderLayer.getLines());
+        VertexConsumer lineConsumer = immediate.getBuffer(RenderLayers.lines());
         
         for (LineRender line : LINES) {
             Vec3d from = line.from().subtract(camera);
@@ -61,10 +61,12 @@ public class Renderer3D {
             
             lineConsumer.vertex(posMatrix, (float) from.x, (float) from.y, (float) from.z)
                     .color(r, g, b, a)
-                    .normal((float) dir.x, (float) dir.y, (float) dir.z);
+                    .normal((float) dir.x, (float) dir.y, (float) dir.z)
+                    .lineWidth(1.0f);
             lineConsumer.vertex(posMatrix, (float) to.x, (float) to.y, (float) to.z)
                     .color(r, g, b, a)
-                    .normal((float) dir.x, (float) dir.y, (float) dir.z);
+                    .normal((float) dir.x, (float) dir.y, (float) dir.z)
+                    .lineWidth(1.0f);
         }
         
         for (BoxRender boxRender : OUTLINES) {
@@ -77,7 +79,7 @@ public class Renderer3D {
             drawBoxOutline(lineConsumer, posMatrix, box, r, g, b, a);
         }
         
-        immediate.draw(RenderLayer.getLines());
+        immediate.draw(RenderLayers.lines());
         RENDERING = false;
     }
     
@@ -108,8 +110,8 @@ public class Renderer3D {
         if (len == 0) len = 1;
         float nx = dx / len, ny = dy / len, nz = dz / len;
         
-        consumer.vertex(posMatrix, x1, y1, z1).color(r, g, b, a).normal(nx, ny, nz);
-        consumer.vertex(posMatrix, x2, y2, z2).color(r, g, b, a).normal(nx, ny, nz);
+        consumer.vertex(posMatrix, x1, y1, z1).color(r, g, b, a).normal(nx, ny, nz).lineWidth(1.0f);
+        consumer.vertex(posMatrix, x2, y2, z2).color(r, g, b, a).normal(nx, ny, nz).lineWidth(1.0f);
     }
     
     public record BoxRender(Box box, Color color) {}
