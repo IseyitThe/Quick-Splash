@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "quick_splash",
+  "version": "${version}",
+  "name": "Quick Splash",
+  "description": "Automatically throws all Instant Damage II splash potions with configurable delay",
+  "authors": [
+    "Seyit"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/quick_splash/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "me.seyit.quicksplash.QuickSplash"
+    ],
+    "modmenu": [
+      "me.seyit.quicksplash.config.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "quicksplash.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": "*",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}",
+    "cloth-config": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}
