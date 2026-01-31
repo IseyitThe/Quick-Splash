@@ -25,6 +25,7 @@ import net.minecraft.world.RaycastContext;
 import org.joml.Matrix4f;
 
 import java.awt.*;
+import java.lang.reflect.Method;
 
 public class TrajectoryRenderer {
     
@@ -34,6 +35,10 @@ public class TrajectoryRenderer {
     private static final Color HIT_OUTLINE_COLOR = new Color(255, 50, 50, 200);
     private static final Color KILL_FILL_COLOR = new Color(50, 255, 50, 100);
     private static final Color KILL_OUTLINE_COLOR = new Color(50, 255, 50, 200);
+    
+    private static Method drawMethodVoid = null;
+    private static Method drawMethodInt = null;
+    private static boolean methodsInitialized = false;
     
     public static void register() {
         WorldRenderEvents.AFTER_TRANSLUCENT.register(TrajectoryRenderer::onRender);
@@ -165,10 +170,10 @@ public class TrajectoryRenderer {
         
         if (willKill) {
             damageText = String.format("-%.1f❤ KILL!", damage);
-            color = 0x55FF55;
+            color = 0xFF55FF55;
         } else {
             damageText = String.format("-%.1f❤ (%.1f → %.1f)", damage, currentHearts, Math.max(0, remainingHearts));
-            color = 0xFF5555;
+            color = 0xFFFF5555;
         }
         
         Vec3d pos = target.getPos().add(0, target.getHeight() + 0.5, 0);
@@ -190,10 +195,49 @@ public class TrajectoryRenderer {
         
         VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
         
-        textRenderer.draw(text, xOffset, 0, color, true, matrices.peek().getPositionMatrix(), immediate, TextRenderer.TextLayerType.NORMAL, 0x40000000, 0xF000F0);
+        invokeDrawMethod(textRenderer, text, xOffset, 0, color, true, matrices.peek().getPositionMatrix(), immediate, TextRenderer.TextLayerType.NORMAL, 0x40000000, 0xF000F0);
         immediate.draw();
         
         matrices.pop();
+    }
+    
+    private static void initDrawMethods() {
+        if (methodsInitialized) return;
+        methodsInitialized = true;
+        
+        for (Method m : TextRenderer.class.getDeclaredMethods()) {
+            if (m.getParameterCount() != 10) continue;
+            
+            Class<?>[] params = m.getParameterTypes();
+            if (params[0] != String.class) continue;
+            if (params[1] != float.class || params[2] != float.class) continue;
+            if (params[3] != int.class) continue;
+            if (params[4] != boolean.class) continue;
+            if (params[5] != Matrix4f.class) continue;
+            if (!VertexConsumerProvider.class.isAssignableFrom(params[6])) continue;
+            if (params[8] != int.class || params[9] != int.class) continue;
+            
+            m.setAccessible(true);
+            if (m.getReturnType() == void.class) {
+                drawMethodVoid = m;
+            } else if (m.getReturnType() == int.class) {
+                drawMethodInt = m;
+            }
+        }
+    }
+    
+    private static void invokeDrawMethod(TextRenderer textRenderer, String text, float x, float y, int color, boolean shadow, Matrix4f matrix, VertexConsumerProvider vertexConsumers, TextRenderer.TextLayerType layerType, int backgroundColor, int light) {
+        initDrawMethods();
+        
+        try {
+            if (drawMethodVoid != null) {
+                drawMethodVoid.invoke(textRenderer, text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+            } else if (drawMethodInt != null) {
+                drawMethodInt.invoke(textRenderer, text, x, y, color, shadow, matrix, vertexConsumers, layerType, backgroundColor, light);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
     
     private static Entity getHitEntity(Box box) {
