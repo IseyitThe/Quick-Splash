@@ -56,7 +56,7 @@ public class DamageCalculator {
     
     private static float applyArmor(LivingEntity target, float damage) {
         float armor = (float) target.getArmor();
-        float toughness = (float) target.getAttributeValue(EntityAttributes.ARMOR_TOUGHNESS);
+        float toughness = (float) target.getAttributeValue(EntityAttributes.GENERIC_ARMOR_TOUGHNESS);
         
         float f = 2.0f + toughness / 4.0f;
         float g = MathHelper.clamp(armor - damage / f, armor * 0.2f, 20.0f);

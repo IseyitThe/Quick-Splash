@@ -3,7 +3,6 @@ package me.seyit.quicksplash.render;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.render.*;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Box;
@@ -111,7 +110,7 @@ public class Renderer3D {
             BufferBuilder buffer = RenderSystem.renderThreadTesselator().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
             for (VertexCollection collection : QUADS) collection.vertex(buffer);
             
-            RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+            RenderSystem.setShader(GameRenderer::getPositionColorProgram);
             RenderSystem.disableCull();
             
             BufferRenderer.drawWithGlobalProgram(buffer.end());
@@ -123,7 +122,7 @@ public class Renderer3D {
             BufferBuilder buffer = RenderSystem.renderThreadTesselator().begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
             for (VertexCollection collection : DEBUG_LINES) collection.vertex(buffer);
             
-            RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+            RenderSystem.setShader(GameRenderer::getPositionColorProgram);
             GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
             GL11.glEnable(GL11.GL_LINE_SMOOTH);
             
