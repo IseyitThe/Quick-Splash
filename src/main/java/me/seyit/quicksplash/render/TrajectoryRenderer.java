@@ -3,6 +3,7 @@ package me.seyit.quicksplash.render;
 import me.seyit.quicksplash.config.Config;
 import me.seyit.quicksplash.util.DamageCalculator;
 import me.seyit.quicksplash.util.PotionUtils;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.block.Blocks;
@@ -192,8 +193,10 @@ public class TrajectoryRenderer {
         
         VertexConsumerProvider.Immediate immediate = mc.getBufferBuilders().getEntityVertexConsumers();
         
-        textRenderer.draw(text, xOffset, 0, color, true, matrices.peek().getPositionMatrix(), immediate, TextRenderer.TextLayerType.NORMAL, 0x40000000, 0xF000F0);
+        RenderSystem.disableDepthTest();
+        textRenderer.draw(text, xOffset, 0, color, false, matrices.peek().getPositionMatrix(), immediate, TextRenderer.TextLayerType.SEE_THROUGH, 0x40000000, 0xF000F0);
         immediate.draw();
+        RenderSystem.enableDepthTest();
         
         matrices.pop();
     }

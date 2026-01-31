@@ -20,8 +20,15 @@ public class PotionUtils {
     public static boolean isSplashPotion(ItemStack stack, StatusEffect effect, int duration, int amplifier) {
         if (stack.isEmpty() || !(stack.getItem() instanceof SplashPotionItem)) return false;
         
-        StatusEffectInstance instance = new StatusEffectInstance(Registries.STATUS_EFFECT.getEntry(effect), duration, amplifier);
+        var contents = stack.get(DataComponentTypes.POTION_CONTENTS);
+        if (contents == null) return false;
         
-        return stack.get(DataComponentTypes.POTION_CONTENTS).getEffects().toString().contains(instance.toString());
+        for (var inst : contents.getEffects()) {
+            if (inst.getEffectType().value() == effect && inst.getAmplifier() == amplifier) {
+                return true;
+            }
+        }
+        
+        return false;
     }
 }
