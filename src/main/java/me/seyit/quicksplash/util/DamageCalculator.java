@@ -1,14 +1,15 @@
 package me.seyit.quicksplash.util;
 
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 public class DamageCalculator {
     
@@ -46,8 +47,8 @@ public class DamageCalculator {
     }
     
     private static float applyResistance(LivingEntity target, float damage) {
-        if (target.hasStatusEffect(StatusEffects.RESISTANCE)) {
-            int level = target.getStatusEffect(StatusEffects.RESISTANCE).getAmplifier() + 1;
+        if (target.hasEffect(MobEffects.RESISTANCE)) {
+            int level = target.getEffect(MobEffects.RESISTANCE).getAmplifier() + 1;
             float reduction = level * 0.2f;
             damage *= (1.0f - Math.min(reduction, 1.0f));
         }
@@ -55,11 +56,11 @@ public class DamageCalculator {
     }
     
     private static float applyArmor(LivingEntity target, float damage) {
-        float armor = (float) target.getArmor();
-        float toughness = (float) target.getAttributeValue(EntityAttributes.ARMOR_TOUGHNESS);
+        float armor = (float) target.getArmorValue();
+        float toughness = (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
         
         float f = 2.0f + toughness / 4.0f;
-        float g = MathHelper.clamp(armor - damage / f, armor * 0.2f, 20.0f);
+        float g = Mth.clamp(armor - damage / f, armor * 0.2f, 20.0f);
         float reduction = g / 25.0f;
         
         return damage * (1.0f - reduction);
@@ -68,9 +69,9 @@ public class DamageCalculator {
     private static float applyProtection(LivingEntity target, float damage) {
         int protectionLevel = 0;
         
-        for (net.minecraft.entity.EquipmentSlot slot : net.minecraft.entity.EquipmentSlot.values()) {
-            if (!slot.isArmorSlot()) continue;
-            ItemStack armorStack = target.getEquippedStack(slot);
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (!slot.isArmor()) continue;
+            ItemStack armorStack = target.getItemBySlot(slot);
             if (armorStack.isEmpty()) continue;
             
             protectionLevel += getEnchantmentLevel(armorStack, Enchantments.PROTECTION);
@@ -87,11 +88,11 @@ public class DamageCalculator {
         return damage;
     }
     
-    private static int getEnchantmentLevel(ItemStack stack, RegistryKey<Enchantment> enchantmentKey) {
+    private static int getEnchantmentLevel(ItemStack stack, ResourceKey<Enchantment> enchantmentKey) {
         if (stack.isEmpty()) return 0;
         
-        for (RegistryEntry<Enchantment> entry : stack.getEnchantments().getEnchantments()) {
-            if (entry.matchesKey(enchantmentKey)) {
+        for (Holder<Enchantment> entry : stack.getEnchantments().keySet()) {
+            if (entry.is(enchantmentKey)) {
                 return stack.getEnchantments().getLevel(entry);
             }
         }

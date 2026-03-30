@@ -3,28 +3,28 @@ package me.seyit.quicksplash;
 import me.seyit.quicksplash.config.Config;
 import me.seyit.quicksplash.feature.PotionThrower;
 import me.seyit.quicksplash.render.TrajectoryRenderer;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.KeyMapping.Category;
 import org.lwjgl.glfw.GLFW;
 
 public class QuickSplash implements ClientModInitializer {
     
-    private static KeyBinding throwKey;
+    private static KeyMapping throwKey;
     private static PotionThrower potionThrower;
     
     @Override
     public void onInitializeClient() {
         Config.getInstance();
         
-        throwKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.quick_splash.throw",
-                InputUtil.Type.KEYSYM,
+        throwKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.quick-splash.throw",
+                InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_R,
-                KeyBinding.Category.create(Identifier.of("quick_splash", "category"))
+                Category.MISC
         ));
         
         potionThrower = new PotionThrower();
@@ -32,7 +32,7 @@ public class QuickSplash implements ClientModInitializer {
         TrajectoryRenderer.register();
         
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (throwKey.wasPressed()) {
+            while (throwKey.consumeClick()) {
                 potionThrower.toggle();
             }
             potionThrower.tick();

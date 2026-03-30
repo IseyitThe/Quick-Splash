@@ -2,17 +2,17 @@ package me.seyit.quicksplash.feature;
 
 import me.seyit.quicksplash.config.Config;
 import me.seyit.quicksplash.util.PotionUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class PotionThrower {
     
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
     private boolean active = false;
     private final List<Integer> slots = new ArrayList<>();
     private int index = 0;
@@ -27,11 +27,11 @@ public class PotionThrower {
         
         if (active) {
             stop();
-            showActionBar("§cDisabled");
+            showActionBar("Disabled");
         } else {
             start();
             if (active) {
-                showActionBar("§aEnabled");
+                showActionBar("Enabled");
             }
         }
     }
@@ -44,7 +44,7 @@ public class PotionThrower {
         originalSlot = mc.player.getInventory().getSelectedSlot();
         
         for (int i = 0; i < 9; i++) {
-            if (PotionUtils.isInstantDamage2(mc.player.getInventory().getStack(i))) {
+            if (PotionUtils.isInstantDamage2(mc.player.getInventory().getItem(i))) {
                 slots.add(i);
             }
         }
@@ -78,20 +78,20 @@ public class PotionThrower {
         
         if (index < slots.size()) {
             mc.player.getInventory().setSelectedSlot(slots.get(index));
-            if (mc.interactionManager != null) {
-                mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+            if (mc.gameMode != null) {
+                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
             }
             lastThrow = currentTime;
             firstThrow = false;
             index++;
         } else {
             stop();
-            showActionBar("§cDisabled");
+            showActionBar("Disabled");
         }
     }
     
     private void tickManualThrow() {
-        ItemStack currentItem = mc.player.getMainHandStack();
+        ItemStack currentItem = mc.player.getMainHandItem();
         boolean isUsingItem = mc.player.isUsingItem();
         
         boolean potionThrown = false;
@@ -115,7 +115,7 @@ public class PotionThrower {
                 }
             } else {
                 stop();
-                showActionBar("§cDisabled");
+                showActionBar("Disabled");
             }
         }
         
@@ -150,7 +150,7 @@ public class PotionThrower {
     
     private void showActionBar(String status) {
         if (mc.player != null) {
-            mc.player.sendMessage(Text.literal("§7[§f§lQuick Splash§7] " + status), true);
+            mc.player.sendOverlayMessage(Component.literal("Quick Splash: " + status));
         }
     }
     

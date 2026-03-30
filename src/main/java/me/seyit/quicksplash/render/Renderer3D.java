@@ -1,12 +1,12 @@
 package me.seyit.quicksplash.render;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 import java.awt.*;
@@ -15,23 +15,23 @@ import java.util.List;
 
 public class Renderer3D {
     
-    private static final MinecraftClient mc = MinecraftClient.getInstance();
+    private static final Minecraft mc = Minecraft.getInstance();
     public static boolean RENDERING = false;
     public static List<BoxRender> BOXES = new ArrayList<>();
     public static List<BoxRender> OUTLINES = new ArrayList<>();
     public static List<LineRender> LINES = new ArrayList<>();
     
-    public static void renderBox(MatrixStack matrices, Box box, Color color) {
+    public static void renderBox(PoseStack matrices, AABB box, Color color) {
         if (!RENDERING) return;
         BOXES.add(new BoxRender(box, color));
     }
     
-    public static void renderBoxOutline(MatrixStack matrices, Box box, Color color) {
+    public static void renderBoxOutline(PoseStack matrices, AABB box, Color color) {
         if (!RENDERING) return;
         OUTLINES.add(new BoxRender(box, color));
     }
     
-    public static void addLine(Vec3d from, Vec3d to, Color color) {
+    public static void addLine(Vec3 from, Vec3 to, Color color) {
         if (!RENDERING) return;
         LINES.add(new LineRender(from, to, color));
     }
@@ -43,34 +43,34 @@ public class Renderer3D {
         RENDERING = true;
     }
     
-    public static void draw(MatrixStack matrices, VertexConsumerProvider.Immediate immediate) {
-        Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
-        Matrix4f posMatrix = matrices.peek().getPositionMatrix();
+    public static void draw(PoseStack matrices, MultiBufferSource.BufferSource immediate) {
+        Vec3 camera = mc.gameRenderer.getMainCamera().position();
+        Matrix4f posMatrix = matrices.last().pose();
         
-        VertexConsumer lineConsumer = immediate.getBuffer(RenderLayers.lines());
+        VertexConsumer lineConsumer = immediate.getBuffer(RenderTypes.lines());
         
         for (LineRender line : LINES) {
-            Vec3d from = line.from().subtract(camera);
-            Vec3d to = line.to().subtract(camera);
+            Vec3 from = line.from().subtract(camera);
+            Vec3 to = line.to().subtract(camera);
             float r = line.color().getRed() / 255f;
             float g = line.color().getGreen() / 255f;
             float b = line.color().getBlue() / 255f;
             float a = line.color().getAlpha() / 255f;
             
-            Vec3d dir = to.subtract(from).normalize();
+            Vec3 dir = to.subtract(from).normalize();
             
-            lineConsumer.vertex(posMatrix, (float) from.x, (float) from.y, (float) from.z)
-                    .color(r, g, b, a)
-                    .normal((float) dir.x, (float) dir.y, (float) dir.z)
-                    .lineWidth(1.0f);
-            lineConsumer.vertex(posMatrix, (float) to.x, (float) to.y, (float) to.z)
-                    .color(r, g, b, a)
-                    .normal((float) dir.x, (float) dir.y, (float) dir.z)
-                    .lineWidth(1.0f);
+            lineConsumer.addVertex(posMatrix, (float) from.x, (float) from.y, (float) from.z)
+                    .setColor(r, g, b, a)
+                    .setNormal((float) dir.x, (float) dir.y, (float) dir.z)
+                    .setLineWidth(1.0f);
+            lineConsumer.addVertex(posMatrix, (float) to.x, (float) to.y, (float) to.z)
+                    .setColor(r, g, b, a)
+                    .setNormal((float) dir.x, (float) dir.y, (float) dir.z)
+                    .setLineWidth(1.0f);
         }
         
         for (BoxRender boxRender : OUTLINES) {
-            Box box = boxRender.box().offset(-camera.x, -camera.y, -camera.z);
+            AABB box = boxRender.box().move(-camera.x, -camera.y, -camera.z);
             float r = boxRender.color().getRed() / 255f;
             float g = boxRender.color().getGreen() / 255f;
             float b = boxRender.color().getBlue() / 255f;
@@ -79,11 +79,11 @@ public class Renderer3D {
             drawBoxOutline(lineConsumer, posMatrix, box, r, g, b, a);
         }
         
-        immediate.draw(RenderLayers.lines());
+        immediate.endBatch(RenderTypes.lines());
         RENDERING = false;
     }
     
-    private static void drawBoxOutline(VertexConsumer consumer, Matrix4f posMatrix, Box box, float r, float g, float b, float a) {
+    private static void drawBoxOutline(VertexConsumer consumer, Matrix4f posMatrix, AABB box, float r, float g, float b, float a) {
         float minX = (float) box.minX, minY = (float) box.minY, minZ = (float) box.minZ;
         float maxX = (float) box.maxX, maxY = (float) box.maxY, maxZ = (float) box.maxZ;
         
@@ -110,12 +110,12 @@ public class Renderer3D {
         if (len == 0) len = 1;
         float nx = dx / len, ny = dy / len, nz = dz / len;
         
-        consumer.vertex(posMatrix, x1, y1, z1).color(r, g, b, a).normal(nx, ny, nz).lineWidth(1.0f);
-        consumer.vertex(posMatrix, x2, y2, z2).color(r, g, b, a).normal(nx, ny, nz).lineWidth(1.0f);
+        consumer.addVertex(posMatrix, x1, y1, z1).setColor(r, g, b, a).setNormal(nx, ny, nz).setLineWidth(1.0f);
+        consumer.addVertex(posMatrix, x2, y2, z2).setColor(r, g, b, a).setNormal(nx, ny, nz).setLineWidth(1.0f);
     }
     
-    public record BoxRender(Box box, Color color) {}
-    public record LineRender(Vec3d from, Vec3d to, Color color) {}
+    public record BoxRender(AABB box, Color color) {}
+    public record LineRender(Vec3 from, Vec3 to, Color color) {}
     public record VertexCollection(Vertex... vertices) {}
     public record Vertex(Matrix4f matrix, float x, float y, float z, int color) {}
 }
