@@ -185,7 +185,7 @@ public class TrajectoryRenderer {
         
         matrices.pushPose();
         matrices.translate(x - camera.x, y - camera.y, z - camera.z);
-        matrices.mulPose(mc.gameRenderer.mainCamera().rotation());
+        matrices.rotate(mc.gameRenderer.mainCamera().rotation());
         matrices.scale(scale, -scale, scale);
         
         Font textRenderer = mc.font;
