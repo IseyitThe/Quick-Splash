@@ -3,7 +3,7 @@ package me.seyit.quicksplash.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -43,44 +43,48 @@ public class Renderer3D {
         RENDERING = true;
     }
     
-    public static void draw(PoseStack matrices, MultiBufferSource.BufferSource immediate) {
-        Vec3 camera = mc.gameRenderer.getMainCamera().position();
-        Matrix4f posMatrix = matrices.last().pose();
-        
-        VertexConsumer lineConsumer = immediate.getBuffer(RenderTypes.lines());
-        
-        for (LineRender line : LINES) {
-            Vec3 from = line.from().subtract(camera);
-            Vec3 to = line.to().subtract(camera);
-            float r = line.color().getRed() / 255f;
-            float g = line.color().getGreen() / 255f;
-            float b = line.color().getBlue() / 255f;
-            float a = line.color().getAlpha() / 255f;
-            
-            Vec3 dir = to.subtract(from).normalize();
-            
-            lineConsumer.addVertex(posMatrix, (float) from.x, (float) from.y, (float) from.z)
-                    .setColor(r, g, b, a)
-                    .setNormal((float) dir.x, (float) dir.y, (float) dir.z)
-                    .setLineWidth(1.0f);
-            lineConsumer.addVertex(posMatrix, (float) to.x, (float) to.y, (float) to.z)
-                    .setColor(r, g, b, a)
-                    .setNormal((float) dir.x, (float) dir.y, (float) dir.z)
-                    .setLineWidth(1.0f);
-        }
-        
-        for (BoxRender boxRender : OUTLINES) {
-            AABB box = boxRender.box().move(-camera.x, -camera.y, -camera.z);
-            float r = boxRender.color().getRed() / 255f;
-            float g = boxRender.color().getGreen() / 255f;
-            float b = boxRender.color().getBlue() / 255f;
-            float a = boxRender.color().getAlpha() / 255f;
-            
-            drawBoxOutline(lineConsumer, posMatrix, box, r, g, b, a);
-        }
-        
-        immediate.endBatch(RenderTypes.lines());
+    public static void draw(PoseStack matrices, SubmitNodeCollector collector) {
+        List<LineRender> lines = new ArrayList<>(LINES);
+        List<BoxRender> outlines = new ArrayList<>(OUTLINES);
         RENDERING = false;
+
+        if (lines.isEmpty() && outlines.isEmpty()) return;
+
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
+
+        collector.submitCustomGeometry(matrices, RenderTypes.lines(), (pose, lineConsumer) -> {
+            Matrix4f posMatrix = pose.pose();
+
+            for (LineRender line : lines) {
+                Vec3 from = line.from().subtract(camera);
+                Vec3 to = line.to().subtract(camera);
+                float r = line.color().getRed() / 255f;
+                float g = line.color().getGreen() / 255f;
+                float b = line.color().getBlue() / 255f;
+                float a = line.color().getAlpha() / 255f;
+
+                Vec3 dir = to.subtract(from).normalize();
+
+                lineConsumer.addVertex(posMatrix, (float) from.x, (float) from.y, (float) from.z)
+                        .setColor(r, g, b, a)
+                        .setNormal((float) dir.x, (float) dir.y, (float) dir.z)
+                        .setLineWidth(1.0f);
+                lineConsumer.addVertex(posMatrix, (float) to.x, (float) to.y, (float) to.z)
+                        .setColor(r, g, b, a)
+                        .setNormal((float) dir.x, (float) dir.y, (float) dir.z)
+                        .setLineWidth(1.0f);
+            }
+
+            for (BoxRender boxRender : outlines) {
+                AABB box = boxRender.box().move(-camera.x, -camera.y, -camera.z);
+                float r = boxRender.color().getRed() / 255f;
+                float g = boxRender.color().getGreen() / 255f;
+                float b = boxRender.color().getBlue() / 255f;
+                float a = boxRender.color().getAlpha() / 255f;
+
+                drawBoxOutline(lineConsumer, posMatrix, box, r, g, b, a);
+            }
+        });
     }
     
     private static void drawBoxOutline(VertexConsumer consumer, Matrix4f posMatrix, AABB box, float r, float g, float b, float a) {

@@ -8,8 +8,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -36,13 +37,13 @@ public class TrajectoryRenderer {
     private static final Color KILL_OUTLINE_COLOR = new Color(50, 255, 50, 200);
     
     public static void register() {
-        LevelRenderEvents.END_MAIN.register(TrajectoryRenderer::onLevelRender);
+        LevelRenderEvents.COLLECT_SUBMITS.register(TrajectoryRenderer::onLevelRender);
     }
     
     public static void onLevelRender(LevelRenderContext context) {
         if (mc.player == null || mc.level == null) return;
         if (!Config.getInstance().isTrajectory()) return;
-        if (mc.options.hideGui || !mc.options.getCameraType().isFirstPerson()) return;
+        if (mc.gui.hud.isHidden() || !mc.options.getCameraType().isFirstPerson()) return;
         if (context.poseStack() == null) return;
         
         ItemStack mainHand = mc.player.getMainHandItem();
@@ -51,14 +52,14 @@ public class TrajectoryRenderer {
 
         float tickDelta = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         PoseStack matrices = context.poseStack();
+        SubmitNodeCollector collector = context.submitNodeCollector();
         
         Renderer3D.prepare();
-        project(matrices, tickDelta, context.bufferSource());
-        Renderer3D.draw(matrices, context.bufferSource());
-        context.bufferSource().endBatch();
+        project(matrices, tickDelta, collector);
+        Renderer3D.draw(matrices, collector);
     }
     
-    private static void project(PoseStack matrices, float tickDelta, MultiBufferSource.BufferSource bufferSource) {
+    private static void project(PoseStack matrices, float tickDelta, SubmitNodeCollector collector) {
         float yaw = mc.player.getViewYRot(tickDelta);
         float pitch = mc.player.getViewXRot(tickDelta);
         Vec3 eyePos = mc.player.getEyePosition(tickDelta);
@@ -148,7 +149,7 @@ public class TrajectoryRenderer {
                     outlineColor = KILL_OUTLINE_COLOR;
                 }
                 
-                renderDamageInfo(matrices, living, bufferSource);
+                renderDamageInfo(matrices, living, collector);
             }
             
             Renderer3D.renderBox(matrices, entity.getBoundingBox(), fillColor);
@@ -156,7 +157,7 @@ public class TrajectoryRenderer {
         }
     }
     
-    private static void renderDamageInfo(PoseStack matrices, LivingEntity target, MultiBufferSource.BufferSource bufferSource) {
+    private static void renderDamageInfo(PoseStack matrices, LivingEntity target, SubmitNodeCollector collector) {
         float damage = DamageCalculator.calculateHeartsDamage(target);
         float currentHearts = target.getHealth() / 2.0f;
         float remainingHearts = DamageCalculator.calculateHeartsRemaining(target);
@@ -174,23 +175,23 @@ public class TrajectoryRenderer {
         }
         
         Vec3 pos = target.position().add(0, target.getBbHeight() + 0.5, 0);
-        renderText(matrices, bufferSource, damageText, pos.x, pos.y, pos.z, color);
+        renderText(matrices, collector, damageText, pos.x, pos.y, pos.z, color);
     }
     
-    private static void renderText(PoseStack matrices, MultiBufferSource.BufferSource bufferSource, String text, double x, double y, double z, int color) {
-        Vec3 camera = mc.gameRenderer.getMainCamera().position();
+    private static void renderText(PoseStack matrices, SubmitNodeCollector collector, String text, double x, double y, double z, int color) {
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
         double distance = Math.sqrt(camera.distanceToSqr(x, y, z));
         float scale = (float) (0.025 * Math.max(distance * 0.15, 1));
         
         matrices.pushPose();
         matrices.translate(x - camera.x, y - camera.y, z - camera.z);
-        matrices.mulPose(mc.gameRenderer.getMainCamera().rotation());
+        matrices.mulPose(mc.gameRenderer.mainCamera().rotation());
         matrices.scale(scale, -scale, scale);
         
         Font textRenderer = mc.font;
         float xOffset = -textRenderer.width(text) / 2.0f;
         
-        textRenderer.drawInBatch(text, xOffset, 0, color, true, matrices.last().pose(), bufferSource, Font.DisplayMode.NORMAL, 0x40000000, 0xF000F0);
+        collector.submitText(matrices, xOffset, 0, Component.literal(text).getVisualOrderText(), true, Font.DisplayMode.NORMAL, 0xF000F0, color, 0x40000000, 0);
         
         matrices.popPose();
     }
