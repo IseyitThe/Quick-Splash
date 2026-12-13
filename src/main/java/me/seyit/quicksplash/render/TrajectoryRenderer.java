@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import me.seyit.quicksplash.config.Config;
 import me.seyit.quicksplash.util.DamageCalculator;
 import me.seyit.quicksplash.util.PotionUtils;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -40,7 +40,7 @@ public class TrajectoryRenderer {
         LevelRenderEvents.COLLECT_SUBMITS.register(TrajectoryRenderer::onLevelRender);
     }
     
-    public static void onLevelRender(LevelRenderContext context) {
+    public static void onLevelRender(LevelSubmitContext context) {
         if (mc.player == null || mc.level == null) return;
         if (!Config.getInstance().isTrajectory()) return;
         if (mc.gui.hud.isHidden() || !mc.options.getCameraType().isFirstPerson()) return;

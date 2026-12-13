@@ -2,7 +2,6 @@ package me.seyit.quicksplash.util;
 
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -60,7 +59,7 @@ public class DamageCalculator {
         float toughness = (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
         
         float f = 2.0f + toughness / 4.0f;
-        float g = Mth.clamp(armor - damage / f, armor * 0.2f, 20.0f);
+        float g = Math.clamp(armor - damage / f, armor * 0.2f, 20.0f);
         float reduction = g / 25.0f;
         
         return damage * (1.0f - reduction);
